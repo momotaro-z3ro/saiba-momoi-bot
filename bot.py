@@ -97,4 +97,6 @@ async def on_message(message):
 # 起動
 client.run(TOKEN)
 
-##　めちゃくちゃのどがイタインデスヨ！
+
+##　めちゃくちゃのどがイタインデスヨ！ 
+## nodoitai
