@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Persona Studio · ダッシュボード</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <script defer src="/static/app.js"></script>
+  </head>
+  <body>
+    <div class="page">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark">PS</span>
+          <span class="brand-name">Persona Studio</span>
+        </div>
+        <nav class="nav">
+          <a href="/">ホーム</a>
+          <a href="/docs">API</a>
+          <a href="/login">再ログイン</a>
+        </nav>
+        <a class="btn primary" href="/login">アカウント切替</a>
+      </header>
+
+      <main>
+        <section class="dashboard-hero">
+          <div>
+            <p class="eyebrow">Dashboard</p>
+            <h1>ギルドの編集ワークスペース</h1>
+            <p class="lead">
+              トリガー、セリフ、メディア反応を管理。変更はサーバー単位で反映され、
+              ベース人格は保護されます。
+            </p>
+            <div class="hero-actions">
+              <a class="btn primary" href="/docs">APIプレイグラウンド</a>
+              <a class="btn ghost" href="/login">再認証</a>
+            </div>
+          </div>
+          <div class="dashboard-stats">
+            <div class="stat-card">
+              <span class="stat-label">対象ギルド</span>
+              <span class="stat-value">APIで指定</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">編集状況</span>
+              <span class="stat-value">即反映</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">メディア返信</span>
+              <span class="stat-value">ON</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="dashboard-grid">
+          <article class="dashboard-card" data-reveal>
+            <h3>Step 1 · ギルド選択</h3>
+            <p>
+              まずはAPIでギルドIDを指定して編集します。
+            </p>
+            <div class="card-actions">
+              <a class="btn ghost" href="/docs">Swaggerを開く</a>
+            </div>
+          </article>
+          <article class="dashboard-card" data-reveal>
+            <h3>Step 2 · トリガー追加</h3>
+            <p>POST先:</p>
+            <pre class="code-block">/guilds/{guild_id}/personas/{persona_key}/triggers</pre>
+          </article>
+          <article class="dashboard-card" data-reveal>
+            <h3>Step 3 · セリフ追加</h3>
+            <p>POST先:</p>
+            <pre class="code-block">/guilds/{guild_id}/personas/{persona_key}/replies</pre>
+          </article>
+          <article class="dashboard-card" data-reveal>
+            <h3>メディア対応</h3>
+            <p>
+              <code>media_url</code> を指定すればGIFや画像を返信できます。
+            </p>
+          </article>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <span>Persona Studio · ダッシュボード</span>
+        <span>API先行 · UIは拡張中</span>
+      </footer>
+    </div>
+  </body>
+</html>

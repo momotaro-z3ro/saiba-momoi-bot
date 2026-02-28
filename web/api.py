@@ -1,16 +1,21 @@
 ﻿import os
 import secrets
+from pathlib import Path
 from typing import Optional
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, HttpUrl
 from starlette.middleware.sessions import SessionMiddleware
+from dotenv import load_dotenv
 
 from app.config import DATABASE_PATH, PERSONAS
 from infra.db import Database
 from services.guild_persona_admin import GuildPersonaAdmin, PersonaCreation
+
+load_dotenv()
 
 
 DISCORD_API_BASE = "https://discord.com/api"
@@ -37,6 +42,18 @@ BASE_PERSONA_KEYS = {persona.key for persona in PERSONAS}
 
 app = FastAPI(title="Persona Admin API")
 app.add_middleware(SessionMiddleware, secret_key=SESSION_SECRET)
+BASE_DIR = Path(__file__).resolve().parent
+TEMPLATE_DIR = BASE_DIR / "templates"
+STATIC_DIR = BASE_DIR / "static"
+
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
+def render_template(filename: str) -> HTMLResponse:
+    path = TEMPLATE_DIR / filename
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="page not found")
+    return HTMLResponse(path.read_text(encoding="utf-8"))
 
 
 class PersonaCreate(BaseModel):
@@ -89,6 +106,16 @@ def build_authorize_url(state: str) -> str:
         f"&scope=identify"
         f"&state={state}"
     )
+
+
+@app.get("/")
+async def landing() -> HTMLResponse:
+    return render_template("index.html")
+
+
+@app.get("/dashboard/discord/user")
+async def dashboard_user() -> HTMLResponse:
+    return render_template("dashboard_user.html")
 
 
 @app.get("/login")

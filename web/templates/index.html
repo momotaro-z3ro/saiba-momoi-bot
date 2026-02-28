@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Persona Studio</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <script defer src="/static/app.js"></script>
+  </head>
+  <body>
+    <div class="page">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark">PS</span>
+          <span class="brand-name">Persona Studio</span>
+        </div>
+        <nav class="nav">
+          <a href="/dashboard/discord/user">ダッシュボード</a>
+          <a href="/docs">API</a>
+          <a href="#features">機能</a>
+        </nav>
+        <a class="btn primary" href="/login">Discordでログイン</a>
+      </header>
+
+      <main>
+        <section class="hero">
+          <div class="hero-text">
+            <p class="eyebrow">Discord Persona Control</p>
+            <h1>みんなで育てる複数人格ボット</h1>
+            <p class="lead">
+              サーバーごとのトリガー、セリフ、メディア返信をコードなしで追加。
+              参加者みんなで編集でき、ベース人格は壊れません。
+            </p>
+            <div class="hero-actions">
+              <a class="btn primary" href="/login">Discordでログイン</a>
+              <a class="btn ghost" href="/dashboard/discord/user">ダッシュボード</a>
+            </div>
+            <div class="hero-meta">
+              <div>
+                <span class="meta-label">Webhook</span>
+                <span class="meta-value">1 botで多人数格</span>
+              </div>
+              <div>
+                <span class="meta-label">ペルソナ編集</span>
+                <span class="meta-value">DBで即反映</span>
+              </div>
+              <div>
+                <span class="meta-label">メディア返信</span>
+                <span class="meta-value">GIF/画像対応</span>
+              </div>
+            </div>
+          </div>
+          <div class="hero-panel">
+            <div class="panel-header">
+              <span>ライブプレビュー</span>
+              <span class="panel-pill">Trigger: arisu</span>
+            </div>
+            <div class="panel-body">
+              <div class="chat-row">
+                <div class="chat-avatar">A</div>
+                <div class="chat-bubble">
+                  <p>アリス：みんな、今日もよろしくね！</p>
+                  <div class="chat-media"></div>
+                </div>
+              </div>
+              <div class="chat-row">
+                <div class="chat-avatar alt">M</div>
+                <div class="chat-bubble alt">
+                  <p>ミドリ：GIFで反応を追加したよ。</p>
+                  <div class="chat-media alt"></div>
+                </div>
+              </div>
+              <div class="panel-foot">
+                <span>30秒ごとに反映</span>
+                <span>Powered by FastAPI</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="features" class="feature-grid">
+          <article class="feature-card" data-reveal>
+            <h3>トリガー編集</h3>
+            <p>
+              サーバーごとにトリガー語を追加・編集。重み付けで優先度も調整。
+            </p>
+          </article>
+          <article class="feature-card" data-reveal>
+            <h3>セリフ追加</h3>
+            <p>
+              ベース人格と参加者のセリフを混ぜて運用。反応率も即変更。
+            </p>
+          </article>
+          <article class="feature-card" data-reveal>
+            <h3>GIF/画像返信</h3>
+            <p>
+              GIF/PNG/JPGを返信に追加。サーバー内ネタに最適。
+            </p>
+          </article>
+          <article class="feature-card" data-reveal>
+            <h3>履歴管理</h3>
+            <p>
+              変更はSQLiteに保存。必要ならいつでも移行可能。
+            </p>
+          </article>
+        </section>
+
+        <section class="steps">
+          <div class="step">
+            <span class="step-number">01</span>
+            <div>
+              <h3>Discordでログイン</h3>
+              <p>ギルド所属を確認して編集を解放。</p>
+            </div>
+          </div>
+          <div class="step">
+            <span class="step-number">02</span>
+            <div>
+              <h3>トリガーとセリフを追加</h3>
+              <p>参加者が追加してもベース人格は維持。</p>
+            </div>
+          </div>
+          <div class="step">
+            <span class="step-number">03</span>
+            <div>
+              <h3>チャットに即反映</h3>
+              <p>Webhookで名前とアイコンを切り替え。</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="cta">
+          <div>
+            <h2>ペルソナを今すぐ調整</h2>
+            <p>
+              ダッシュボードで編集、またはAPIから直接操作。
+            </p>
+          </div>
+          <div class="cta-actions">
+            <a class="btn primary" href="/login">Discordで開く</a>
+            <a class="btn ghost" href="/docs">APIを見る</a>
+          </div>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <span>Persona Studio · みんなで育てるキャラ管理</span>
+        <span>Local build</span>
+      </footer>
+    </div>
+  </body>
+</html>
