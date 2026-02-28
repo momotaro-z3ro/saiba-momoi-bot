@@ -397,6 +397,53 @@ a {
   border: 2px solid var(--line);
 }
 
+.form {
+  display: grid;
+  gap: 12px;
+}
+
+.form label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+
+.form input,
+.form textarea,
+.select {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 2px solid var(--line);
+  background: #fff;
+  font-family: "DotGothic16", "Segoe UI", sans-serif;
+  box-shadow: var(--shadow);
+}
+
+.form textarea {
+  resize: vertical;
+}
+
+.form button {
+  justify-self: start;
+}
+
+.hint {
+  display: block;
+  margin-top: 8px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+button.btn {
+  cursor: pointer;
+}
+
+.select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .card-actions {
   margin-top: 14px;
 }

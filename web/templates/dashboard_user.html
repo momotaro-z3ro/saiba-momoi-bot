@@ -7,8 +7,8 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <title>Persona Studio · ダッシュボード</title>
-    <link rel="stylesheet" href="/static/style.css" />
-    <script defer src="/static/app.js"></script>
+    <link rel="stylesheet" href="/static/style.css?v=20260301-1" />
+    <script defer src="/static/app.js?v=20260301-1"></script>
   </head>
   <body>
     <div class="page">
@@ -20,9 +20,9 @@
         <nav class="nav">
           <a href="/">ホーム</a>
           <a href="/docs">API</a>
-          <a href="/login">再ログイン</a>
+          <a href="/login?next=/dashboard/discord/user">再ログイン</a>
         </nav>
-        <a class="btn primary" href="/login">アカウント切替</a>
+        <a class="btn primary" href="/logout">ログアウト</a>
       </header>
 
       <main>
@@ -36,17 +36,35 @@
             </p>
             <div class="hero-actions">
               <a class="btn primary" href="/docs">APIプレイグラウンド</a>
-              <a class="btn ghost" href="/login">再認証</a>
+              <a class="btn ghost" href="/login?next=/dashboard/discord/user">再認証</a>
+              <button class="btn ghost" id="connect-button" type="button">
+                Discord連携
+              </button>
+            </div>
+            <div class="hero-meta">
+              <div>
+                <span class="meta-label">ログイン中</span>
+                <span class="meta-value" id="user-name">loading...</span>
+              </div>
+              <div>
+                <span class="meta-label">ギルド一覧</span>
+                <span class="meta-value" id="guild-count">loading...</span>
+              </div>
             </div>
           </div>
           <div class="dashboard-stats">
             <div class="stat-card">
               <span class="stat-label">対象ギルド</span>
-              <span class="stat-value">APIで指定</span>
+              <span class="stat-value">
+                <select id="guild-select" class="select" disabled>
+                  <option value="">読み込み中...</option>
+                </select>
+              </span>
+              <small class="hint">Bot参加ギルドのみ表示</small>
             </div>
             <div class="stat-card">
               <span class="stat-label">編集状況</span>
-              <span class="stat-value">即反映</span>
+              <span class="stat-value" id="status-label">待機中</span>
             </div>
             <div class="stat-card">
               <span class="stat-label">メディア返信</span>
@@ -59,27 +77,78 @@
           <article class="dashboard-card" data-reveal>
             <h3>Step 1 · ギルド選択</h3>
             <p>
-              まずはAPIでギルドIDを指定して編集します。
+              Discord連携後にギルドを読み込み、編集対象を選択します。
             </p>
             <div class="card-actions">
-              <a class="btn ghost" href="/docs">Swaggerを開く</a>
+              <button class="btn ghost" id="load-guilds" type="button">
+                ギルドを読み込む
+              </button>
             </div>
           </article>
           <article class="dashboard-card" data-reveal>
-            <h3>Step 2 · トリガー追加</h3>
-            <p>POST先:</p>
-            <pre class="code-block">/guilds/{guild_id}/personas/{persona_key}/triggers</pre>
+            <h3>トリガー追加</h3>
+            <form id="trigger-form" class="form">
+              <label>
+                ペルソナキー
+                <input type="text" name="persona_key" placeholder="arisu" required />
+              </label>
+              <label>
+                トリガー語
+                <input type="text" name="trigger" placeholder="アリス" required />
+              </label>
+              <label>
+                重み (1-100)
+                <input type="number" name="weight" min="1" max="100" value="1" />
+              </label>
+              <button class="btn primary" type="submit">追加</button>
+            </form>
           </article>
           <article class="dashboard-card" data-reveal>
-            <h3>Step 3 · セリフ追加</h3>
-            <p>POST先:</p>
-            <pre class="code-block">/guilds/{guild_id}/personas/{persona_key}/replies</pre>
+            <h3>セリフ追加</h3>
+            <form id="reply-form" class="form">
+              <label>
+                ペルソナキー
+                <input type="text" name="persona_key" placeholder="midori" required />
+              </label>
+              <label>
+                セリフ
+                <textarea name="content" rows="3" placeholder="よろしくね！"></textarea>
+              </label>
+              <label>
+                重み (1-100)
+                <input type="number" name="weight" min="1" max="100" value="1" />
+              </label>
+              <button class="btn primary" type="submit">追加</button>
+            </form>
           </article>
           <article class="dashboard-card" data-reveal>
-            <h3>メディア対応</h3>
-            <p>
-              <code>media_url</code> を指定すればGIFや画像を返信できます。
-            </p>
+            <h3>メディア返信</h3>
+            <form id="media-form" class="form">
+              <label>
+                ペルソナキー
+                <input type="text" name="persona_key" placeholder="momoi" required />
+              </label>
+              <label>
+                画像/GIF URL
+                <input type="url" name="media_url" placeholder="https://..." required />
+              </label>
+              <label>
+                セリフ (任意)
+                <input type="text" name="content" placeholder="GIFで反応！" />
+              </label>
+              <label>
+                重み (1-100)
+                <input type="number" name="weight" min="1" max="100" value="1" />
+              </label>
+              <button class="btn primary" type="submit">追加</button>
+            </form>
+          </article>
+        </section>
+
+        <section class="dashboard-grid">
+          <article class="dashboard-card" data-reveal>
+            <h3>ステータス</h3>
+            <p id="status-message">準備完了</p>
           </article>
         </section>
       </main>
