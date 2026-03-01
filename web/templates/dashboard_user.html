@@ -1,5 +1,5 @@
-<!doctype html>
-<html lang="en">
+﻿<!doctype html>
+<html lang="ja">
   <head>
     <meta charset="utf-8" />
     <meta
@@ -7,8 +7,8 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <title>Persona Studio · ダッシュボード</title>
-    <link rel="stylesheet" href="/static/style.css?v=20260301-1" />
-    <script defer src="/static/app.js?v=20260301-1"></script>
+    <link rel="stylesheet" href="/static/style.css?v=20260301-2" />
+    <script defer src="/static/app.js?v=20260301-2"></script>
   </head>
   <body>
     <div class="page">
@@ -47,7 +47,7 @@
                 <span class="meta-value" id="user-name">loading...</span>
               </div>
               <div>
-                <span class="meta-label">ギルド一覧</span>
+                <span class="meta-label">ギルド数</span>
                 <span class="meta-value" id="guild-count">loading...</span>
               </div>
             </div>
@@ -61,6 +61,9 @@
                 </select>
               </span>
               <small class="hint">Bot参加ギルドのみ表示</small>
+              <button class="btn ghost" id="load-guilds" type="button">
+                ギルドを読み込む
+              </button>
             </div>
             <div class="stat-card">
               <span class="stat-label">編集状況</span>
@@ -73,76 +76,155 @@
           </div>
         </section>
 
-        <section class="dashboard-grid">
-          <article class="dashboard-card" data-reveal>
-            <h3>Step 1 · ギルド選択</h3>
-            <p>
-              Discord連携後にギルドを読み込み、編集対象を選択します。
-            </p>
-            <div class="card-actions">
-              <button class="btn ghost" id="load-guilds" type="button">
-                ギルドを読み込む
-              </button>
+        <section class="workspace">
+          <div class="workspace-panel">
+            <h2>ギルドとペルソナ</h2>
+            <div class="field-row">
+              <label for="persona-select">ペルソナ選択</label>
+              <select id="persona-select" class="select" disabled>
+                <option value="">ギルドを選択してください</option>
+              </select>
             </div>
-          </article>
-          <article class="dashboard-card" data-reveal>
-            <h3>トリガー追加</h3>
-            <form id="trigger-form" class="form">
+            <div id="persona-list" class="persona-list"></div>
+
+            <form id="persona-form" class="form">
+              <h3>カスタムペルソナ作成</h3>
               <label>
                 ペルソナキー
-                <input type="text" name="persona_key" placeholder="arisu" required />
+                <input type="text" name="persona_key" placeholder="arisu_alt" required />
               </label>
               <label>
-                トリガー語
-                <input type="text" name="trigger" placeholder="アリス" required />
+                表示名
+                <input type="text" name="display_name" placeholder="アリス(別衣装)" required />
               </label>
               <label>
-                重み (1-100)
-                <input type="number" name="weight" min="1" max="100" value="1" />
+                アバター画像 (任意)
+                <input type="file" name="avatar_file" accept="image/*" />
               </label>
-              <button class="btn primary" type="submit">追加</button>
+              <label>
+                アバターURL (任意)
+                <input type="url" name="avatar_url" placeholder="https://..." />
+              </label>
+              <label>
+                反応率 (0-1)
+                <input type="number" name="response_rate" min="0" max="1" step="0.05" value="1" />
+              </label>
+              <button class="btn primary" type="submit">作成</button>
             </form>
-          </article>
-          <article class="dashboard-card" data-reveal>
-            <h3>セリフ追加</h3>
-            <form id="reply-form" class="form">
-              <label>
-                ペルソナキー
-                <input type="text" name="persona_key" placeholder="midori" required />
-              </label>
-              <label>
-                セリフ
-                <textarea name="content" rows="3" placeholder="よろしくね！"></textarea>
-              </label>
-              <label>
-                重み (1-100)
-                <input type="number" name="weight" min="1" max="100" value="1" />
-              </label>
-              <button class="btn primary" type="submit">追加</button>
-            </form>
-          </article>
-          <article class="dashboard-card" data-reveal>
-            <h3>メディア返信</h3>
-            <form id="media-form" class="form">
-              <label>
-                ペルソナキー
-                <input type="text" name="persona_key" placeholder="momoi" required />
-              </label>
-              <label>
-                画像/GIF URL
-                <input type="url" name="media_url" placeholder="https://..." required />
-              </label>
-              <label>
-                セリフ (任意)
-                <input type="text" name="content" placeholder="GIFで反応！" />
-              </label>
-              <label>
-                重み (1-100)
-                <input type="number" name="weight" min="1" max="100" value="1" />
-              </label>
-              <button class="btn primary" type="submit">追加</button>
-            </form>
-          </article>
+          </div>
+
+          <div class="workspace-panel">
+            <div class="panel-block">
+              <div class="panel-header-row">
+                <h2 id="persona-title">ペルソナ詳細</h2>
+                <span class="badge" id="persona-badge">未選択</span>
+              </div>
+              <div class="row-actions">
+                <button class="btn ghost small" id="persona-delete" type="button">
+                  カスタム削除
+                </button>
+              </div>
+              <p class="hint">ペルソナを選択すると詳細が表示されます。</p>
+            </div>
+
+            <div class="panel-block">
+              <div class="panel-header-row">
+                <h3>アバター</h3>
+                <span class="badge" id="avatar-source">未設定</span>
+              </div>
+              <div class="avatar-row">
+                <div class="avatar-preview" id="avatar-preview">
+                  <span>NO IMAGE</span>
+                </div>
+                <form id="avatar-upload-form" class="form inline-form">
+                  <label>
+                    画像ファイル
+                    <input type="file" name="avatar_file" accept="image/*" />
+                  </label>
+                  <button class="btn primary" type="submit">アップロード</button>
+                </form>
+              </div>
+              <div class="avatar-editor hidden" id="avatar-editor">
+                <canvas id="avatar-canvas" width="512" height="512"></canvas>
+                <label class="field-row">
+                  ズーム
+                  <input
+                    type="range"
+                    id="avatar-zoom"
+                    min="1"
+                    max="3"
+                    step="0.01"
+                    value="1"
+                  />
+                </label>
+                <div class="row-actions">
+                  <button class="btn ghost small" id="avatar-reset" type="button">
+                    リセット
+                  </button>
+                  <button class="btn primary" id="avatar-apply" type="button">
+                    適用
+                  </button>
+                </div>
+              </div>
+              <form id="avatar-url-form" class="form inline-form">
+                <label>
+                  画像URL
+                  <input type="url" name="avatar_url" placeholder="https://..." />
+                </label>
+                <div class="row-actions">
+                  <button class="btn ghost small" type="button" id="avatar-clear">
+                    クリア
+                  </button>
+                  <button class="btn primary" type="submit">URL保存</button>
+                </div>
+              </form>
+              <small class="hint">
+                Discordから見える公開URLが必要です（ローカルのみだと表示されません）。
+              </small>
+            </div>
+
+            <div class="panel-block">
+              <div class="panel-header-row">
+                <h3>トリガー一覧</h3>
+                <span class="badge">編集可能</span>
+              </div>
+              <div id="trigger-list" class="item-list"></div>
+              <form id="trigger-form" class="form inline-form">
+                <label>
+                  トリガー語
+                  <input type="text" name="trigger" placeholder="アリス" required />
+                </label>
+                <label>
+                  重み (1-100)
+                  <input type="number" name="weight" min="1" max="100" value="1" />
+                </label>
+                <button class="btn primary" type="submit">追加</button>
+              </form>
+            </div>
+
+            <div class="panel-block">
+              <div class="panel-header-row">
+                <h3>返信一覧</h3>
+                <span class="badge">編集可能</span>
+              </div>
+              <div id="reply-list" class="item-list"></div>
+              <form id="reply-form" class="form inline-form">
+                <label>
+                  セリフ (任意)
+                  <textarea name="content" rows="2" placeholder="よろしくね！"></textarea>
+                </label>
+                <label>
+                  画像/GIF URL (任意)
+                  <input type="url" name="media_url" placeholder="https://..." />
+                </label>
+                <label>
+                  重み (1-100)
+                  <input type="number" name="weight" min="1" max="100" value="1" />
+                </label>
+                <button class="btn primary" type="submit">追加</button>
+              </form>
+            </div>
+          </div>
         </section>
 
         <section class="dashboard-grid">

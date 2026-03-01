@@ -79,10 +79,12 @@ class PersonaService:
             response_rate = self._clamp_rate(row.get("response_rate"))
             if key in base_personas:
                 current = base_personas[key]
+                display_name = row.get("display_name") or current.display_name
+                avatar_url = row.get("avatar_url") or current.avatar_url
                 base_personas[key] = ResolvedPersona(
                     key=current.key,
-                    display_name=current.display_name,
-                    avatar_url=current.avatar_url,
+                    display_name=display_name,
+                    avatar_url=avatar_url,
                     triggers=current.triggers,
                     replies=current.replies,
                     response_rate=response_rate,

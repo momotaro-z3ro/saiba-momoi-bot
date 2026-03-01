@@ -1,10 +1,11 @@
 ﻿import os
 import secrets
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
 import httpx
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, HttpUrl
@@ -72,6 +73,16 @@ app.add_middleware(SessionMiddleware, secret_key=SESSION_SECRET)
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATE_DIR = BASE_DIR / "templates"
 STATIC_DIR = BASE_DIR / "static"
+UPLOAD_DIR = STATIC_DIR / "uploads"
+ALLOWED_AVATAR_TYPES = {
+    "image/png": ".png",
+    "image/jpeg": ".jpg",
+    "image/jpg": ".jpg",
+    "image/gif": ".gif",
+    "image/webp": ".webp",
+}
+MAX_AVATAR_SIZE = int(os.getenv("MAX_AVATAR_SIZE_MB", "8")) * 1024 * 1024
+PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL")
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
@@ -81,6 +92,11 @@ def render_template(filename: str) -> HTMLResponse:
     if not path.exists():
         raise HTTPException(status_code=404, detail="page not found")
     return HTMLResponse(path.read_text(encoding="utf-8"))
+
+
+def build_public_url(request: Request, path: str) -> str:
+    base = PUBLIC_BASE_URL or str(request.base_url).rstrip("/")
+    return f"{base}{path}"
 
 
 class PersonaCreate(BaseModel):
@@ -160,6 +176,73 @@ class ResponseRateUpdate(BaseModel):
         le=1.0,
         description="反応率（0.0〜1.0）。",
         example=0.5,
+    )
+
+
+class PersonaMetaUpdate(BaseModel):
+    display_name: Optional[str] = Field(
+        default=None,
+        max_length=64,
+        description="表示名（変更する場合）。",
+    )
+    avatar_url: Optional[HttpUrl] = Field(
+        default=None,
+        description="アバターURL（変更する場合）。",
+    )
+    response_rate: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description="反応率（変更する場合）。",
+    )
+    clear_avatar: bool = Field(
+        default=False,
+        description="アバターURLをクリアする場合に true。",
+    )
+
+
+class TriggerUpdate(BaseModel):
+    trigger: Optional[str] = Field(
+        default=None,
+        max_length=128,
+        description="トリガー語（変更する場合）。",
+    )
+    weight: Optional[int] = Field(
+        default=None,
+        ge=1,
+        le=100,
+        description="重み（変更する場合）。",
+    )
+    enabled: Optional[bool] = Field(
+        default=None,
+        description="有効/無効の切り替え。",
+    )
+
+
+class ReplyUpdate(BaseModel):
+    content: Optional[str] = Field(
+        default=None,
+        max_length=2000,
+        description="返信本文（変更する場合）。",
+    )
+    media_url: Optional[HttpUrl] = Field(
+        default=None,
+        description="メディアURL（変更する場合）。",
+    )
+    media_type: Optional[str] = Field(
+        default=None,
+        max_length=32,
+        description="メディア種別（変更する場合）。",
+    )
+    weight: Optional[int] = Field(
+        default=None,
+        ge=1,
+        le=100,
+        description="重み（変更する場合）。",
+    )
+    enabled: Optional[bool] = Field(
+        default=None,
+        description="有効/無効の切り替え。",
     )
 
 
@@ -290,6 +373,360 @@ async def api_guilds(request: Request) -> dict:
     return {"guilds": guilds}
 
 
+def find_base_persona(persona_key: str):
+    for persona in PERSONAS:
+        if persona.key == persona_key:
+            return persona
+    return None
+
+
+async def upsert_persona_record(
+    guild_id: int,
+    persona_key: str,
+    display_name: Optional[str],
+    avatar_url: Optional[str],
+    response_rate: float,
+    is_custom: bool,
+    created_by: Optional[int],
+) -> None:
+    now = datetime.now(timezone.utc).isoformat()
+    await db.execute(
+        "INSERT OR REPLACE INTO guild_persona "
+        "(guild_id, persona_key, display_name, avatar_url, is_custom, response_rate, created_by, created_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            str(guild_id),
+            persona_key,
+            display_name,
+            avatar_url,
+            1 if is_custom else 0,
+            float(response_rate),
+            str(created_by) if created_by is not None else None,
+            now,
+        ),
+    )
+
+
+@app.get(
+    "/guilds/{guild_id}/personas",
+    summary="ペルソナ一覧取得",
+    description="ベース人格とカスタム人格をまとめて取得します。",
+    tags=["参照"],
+)
+async def list_personas(guild_id: int, user: dict = Depends(get_user)) -> dict:
+    await require_member(guild_id, user["id"])
+    rows = await db.fetchall(
+        "SELECT persona_key, display_name, avatar_url, is_custom, response_rate "
+        "FROM guild_persona WHERE guild_id=?",
+        (str(guild_id),),
+    )
+    by_key = {row["persona_key"]: row for row in rows}
+
+    personas = []
+    for base in PERSONAS:
+        row = by_key.get(base.key)
+        response_rate = row.get("response_rate") if row else 1.0
+        display_name = row.get("display_name") if row else None
+        avatar_url = row.get("avatar_url") if row else None
+        if not display_name:
+            display_name = base.display_name
+        if not avatar_url:
+            avatar_url = base.avatar_url
+        personas.append(
+            {
+                "key": base.key,
+                "display_name": display_name,
+                "avatar_url": avatar_url,
+                "is_custom": False,
+                "response_rate": response_rate,
+            }
+        )
+
+    for row in rows:
+        if int(row.get("is_custom") or 0) != 1:
+            continue
+        if row["persona_key"] in {p["key"] for p in personas}:
+            continue
+        personas.append(
+            {
+                "key": row["persona_key"],
+                "display_name": row.get("display_name") or row["persona_key"],
+                "avatar_url": row.get("avatar_url"),
+                "is_custom": True,
+                "response_rate": row.get("response_rate") or 1.0,
+            }
+        )
+
+    personas.sort(key=lambda item: item["key"])
+    return {"personas": personas}
+
+
+@app.patch(
+    "/guilds/{guild_id}/personas/{persona_key}",
+    summary="ペルソナ更新",
+    description="表示名・アバターURL・反応率を更新します。",
+    tags=["編集"],
+)
+async def update_persona(
+    guild_id: int,
+    persona_key: str,
+    payload: PersonaMetaUpdate,
+    user: dict = Depends(get_user),
+) -> dict:
+    await require_member(guild_id, user["id"])
+    base = find_base_persona(persona_key)
+    row = await db.fetchone(
+        "SELECT display_name, avatar_url, is_custom, response_rate "
+        "FROM guild_persona WHERE guild_id=? AND persona_key=?",
+        (str(guild_id), persona_key),
+    )
+
+    display_name = (
+        payload.display_name
+        if payload.display_name is not None
+        else (row.get("display_name") if row else None)
+    )
+    if not display_name:
+        display_name = base.display_name if base else persona_key
+
+    if payload.clear_avatar:
+        avatar_url = None
+    elif payload.avatar_url is not None:
+        avatar_url = str(payload.avatar_url)
+    else:
+        avatar_url = row.get("avatar_url") if row else None
+        if not avatar_url and base:
+            avatar_url = base.avatar_url
+
+    if payload.response_rate is not None:
+        response_rate = payload.response_rate
+    else:
+        response_rate = row.get("response_rate") if row else None
+        response_rate = response_rate if response_rate is not None else 1.0
+
+    is_custom = bool(row.get("is_custom")) if row else False
+    if row is None and base is None:
+        is_custom = True
+
+    await upsert_persona_record(
+        guild_id=guild_id,
+        persona_key=persona_key,
+        display_name=display_name,
+        avatar_url=avatar_url,
+        response_rate=response_rate,
+        is_custom=is_custom,
+        created_by=int(user["id"]),
+    )
+
+    return {"ok": True, "avatar_url": avatar_url}
+
+
+@app.post(
+    "/guilds/{guild_id}/personas/{persona_key}/avatar",
+    summary="アバター画像アップロード",
+    description="ローカル画像をアップロードし、アバターURLとして保存します。",
+    tags=["編集"],
+)
+async def upload_avatar(
+    request: Request,
+    guild_id: int,
+    persona_key: str,
+    file: UploadFile = File(...),
+    user: dict = Depends(get_user),
+) -> dict:
+    await require_member(guild_id, user["id"])
+
+    if file.content_type not in ALLOWED_AVATAR_TYPES:
+        raise HTTPException(status_code=400, detail="unsupported file type")
+
+    data = await file.read()
+    if len(data) > MAX_AVATAR_SIZE:
+        raise HTTPException(status_code=413, detail="file too large")
+
+    ext = ALLOWED_AVATAR_TYPES[file.content_type]
+    filename = f"{persona_key}_{secrets.token_hex(8)}{ext}"
+    target_dir = UPLOAD_DIR / str(guild_id)
+    target_dir.mkdir(parents=True, exist_ok=True)
+    file_path = target_dir / filename
+    file_path.write_bytes(data)
+
+    avatar_url = build_public_url(
+        request,
+        f"/static/uploads/{guild_id}/{filename}",
+    )
+
+    base = find_base_persona(persona_key)
+    row = await db.fetchone(
+        "SELECT display_name, avatar_url, is_custom, response_rate "
+        "FROM guild_persona WHERE guild_id=? AND persona_key=?",
+        (str(guild_id), persona_key),
+    )
+
+    display_name = (row.get("display_name") if row else None) or (
+        base.display_name if base else persona_key
+    )
+    response_rate = row.get("response_rate") if row else None
+    response_rate = response_rate if response_rate is not None else 1.0
+    is_custom = bool(row.get("is_custom")) if row else False
+    if row is None and base is None:
+        is_custom = True
+
+    await upsert_persona_record(
+        guild_id=guild_id,
+        persona_key=persona_key,
+        display_name=display_name,
+        avatar_url=avatar_url,
+        response_rate=response_rate,
+        is_custom=is_custom,
+        created_by=int(user["id"]),
+    )
+
+    return {"ok": True, "avatar_url": avatar_url}
+
+
+@app.delete(
+    "/guilds/{guild_id}/personas/{persona_key}",
+    summary="カスタムペルソナ削除",
+    description="カスタムペルソナと関連するトリガー/返信を削除します。",
+    tags=["編集"],
+)
+async def delete_persona(
+    guild_id: int,
+    persona_key: str,
+    user: dict = Depends(get_user),
+) -> dict:
+    await require_member(guild_id, user["id"])
+    base = find_base_persona(persona_key)
+    row = await db.fetchone(
+        "SELECT is_custom FROM guild_persona WHERE guild_id=? AND persona_key=?",
+        (str(guild_id), persona_key),
+    )
+
+    if base and (row is None or int(row.get("is_custom") or 0) != 1):
+        raise HTTPException(status_code=400, detail="base persona cannot be deleted")
+
+    await db.execute(
+        "DELETE FROM guild_persona_trigger WHERE guild_id=? AND persona_key=?",
+        (str(guild_id), persona_key),
+    )
+    await db.execute(
+        "DELETE FROM guild_persona_reply WHERE guild_id=? AND persona_key=?",
+        (str(guild_id), persona_key),
+    )
+    await db.execute(
+        "DELETE FROM guild_persona WHERE guild_id=? AND persona_key=?",
+        (str(guild_id), persona_key),
+    )
+
+    target_dir = UPLOAD_DIR / str(guild_id)
+    if target_dir.exists():
+        for path in target_dir.glob(f"{persona_key}_*"):
+            try:
+                path.unlink()
+            except OSError:
+                pass
+
+    return {"ok": True}
+
+
+@app.get(
+    "/guilds/{guild_id}/personas/{persona_key}/triggers",
+    summary="トリガー一覧取得",
+    tags=["参照"],
+)
+async def list_triggers(
+    guild_id: int,
+    persona_key: str,
+    user: dict = Depends(get_user),
+) -> dict:
+    await require_member(guild_id, user["id"])
+
+    triggers = []
+    base = find_base_persona(persona_key)
+    if base:
+        for alias in base.aliases:
+            triggers.append(
+                {
+                    "id": None,
+                    "trigger": alias,
+                    "weight": 1,
+                    "enabled": True,
+                    "source": "base",
+                    "editable": False,
+                }
+            )
+
+    rows = await db.fetchall(
+        "SELECT id, trigger, weight, enabled FROM guild_persona_trigger "
+        "WHERE guild_id=? AND persona_key=?",
+        (str(guild_id), persona_key),
+    )
+    for row in rows:
+        triggers.append(
+            {
+                "id": row["id"],
+                "trigger": row["trigger"],
+                "weight": row["weight"],
+                "enabled": bool(row["enabled"]),
+                "source": "guild",
+                "editable": True,
+            }
+        )
+
+    return {"triggers": triggers}
+
+
+@app.get(
+    "/guilds/{guild_id}/personas/{persona_key}/replies",
+    summary="返信一覧取得",
+    tags=["参照"],
+)
+async def list_replies(
+    guild_id: int,
+    persona_key: str,
+    user: dict = Depends(get_user),
+) -> dict:
+    await require_member(guild_id, user["id"])
+
+    replies = []
+    base = find_base_persona(persona_key)
+    if base:
+        for reply in base.replies:
+            replies.append(
+                {
+                    "id": None,
+                    "content": reply,
+                    "media_url": None,
+                    "media_type": None,
+                    "weight": 1,
+                    "enabled": True,
+                    "source": "base",
+                    "editable": False,
+                }
+            )
+
+    rows = await db.fetchall(
+        "SELECT id, content, media_url, media_type, weight, enabled "
+        "FROM guild_persona_reply WHERE guild_id=? AND persona_key=?",
+        (str(guild_id), persona_key),
+    )
+    for row in rows:
+        replies.append(
+            {
+                "id": row["id"],
+                "content": row.get("content"),
+                "media_url": row.get("media_url"),
+                "media_type": row.get("media_type"),
+                "weight": row.get("weight"),
+                "enabled": bool(row.get("enabled")),
+                "source": "guild",
+                "editable": True,
+            }
+        )
+
+    return {"replies": replies}
+
+
 async def require_member(guild_id: int, user_id: str) -> None:
     async with httpx.AsyncClient() as client:
         resp = await client.get(
@@ -398,4 +835,98 @@ async def update_response_rate(
         payload.response_rate,
         created_by=int(user["id"]),
     )
+    return {"ok": True}
+
+
+@app.patch(
+    "/guilds/{guild_id}/personas/{persona_key}/triggers/{trigger_id}",
+    summary="トリガー更新",
+    tags=["編集"],
+)
+async def update_trigger(
+    guild_id: int,
+    persona_key: str,
+    trigger_id: int,
+    payload: TriggerUpdate,
+    user: dict = Depends(get_user),
+) -> dict:
+    await require_member(guild_id, user["id"])
+    row = await db.fetchone(
+        "SELECT id FROM guild_persona_trigger WHERE id=? AND guild_id=? AND persona_key=?",
+        (trigger_id, str(guild_id), persona_key),
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="trigger not found")
+
+    fields = []
+    params = []
+    if payload.trigger is not None:
+        fields.append("trigger=?")
+        params.append(payload.trigger)
+    if payload.weight is not None:
+        fields.append("weight=?")
+        params.append(payload.weight)
+    if payload.enabled is not None:
+        fields.append("enabled=?")
+        params.append(1 if payload.enabled else 0)
+
+    if not fields:
+        raise HTTPException(status_code=400, detail="no changes")
+
+    params.extend([trigger_id, str(guild_id), persona_key])
+    sql = (
+        "UPDATE guild_persona_trigger SET " + ", ".join(fields)
+        + " WHERE id=? AND guild_id=? AND persona_key=?"
+    )
+    await db.execute(sql, params)
+    return {"ok": True}
+
+
+@app.patch(
+    "/guilds/{guild_id}/personas/{persona_key}/replies/{reply_id}",
+    summary="返信更新",
+    tags=["編集"],
+)
+async def update_reply(
+    guild_id: int,
+    persona_key: str,
+    reply_id: int,
+    payload: ReplyUpdate,
+    user: dict = Depends(get_user),
+) -> dict:
+    await require_member(guild_id, user["id"])
+    row = await db.fetchone(
+        "SELECT id FROM guild_persona_reply WHERE id=? AND guild_id=? AND persona_key=?",
+        (reply_id, str(guild_id), persona_key),
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="reply not found")
+
+    fields = []
+    params = []
+    if payload.content is not None:
+        fields.append("content=?")
+        params.append(payload.content)
+    if payload.media_url is not None:
+        fields.append("media_url=?")
+        params.append(str(payload.media_url))
+    if payload.media_type is not None:
+        fields.append("media_type=?")
+        params.append(payload.media_type)
+    if payload.weight is not None:
+        fields.append("weight=?")
+        params.append(payload.weight)
+    if payload.enabled is not None:
+        fields.append("enabled=?")
+        params.append(1 if payload.enabled else 0)
+
+    if not fields:
+        raise HTTPException(status_code=400, detail="no changes")
+
+    params.extend([reply_id, str(guild_id), persona_key])
+    sql = (
+        "UPDATE guild_persona_reply SET " + ", ".join(fields)
+        + " WHERE id=? AND guild_id=? AND persona_key=?"
+    )
+    await db.execute(sql, params)
     return {"ok": True}
