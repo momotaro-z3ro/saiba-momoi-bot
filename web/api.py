@@ -882,6 +882,32 @@ async def update_trigger(
     return {"ok": True}
 
 
+@app.delete(
+    "/guilds/{guild_id}/personas/{persona_key}/triggers/{trigger_id}",
+    summary="トリガー削除",
+    tags=["編集"],
+)
+async def delete_trigger(
+    guild_id: int,
+    persona_key: str,
+    trigger_id: int,
+    user: dict = Depends(get_user),
+) -> dict:
+    await require_member(guild_id, user["id"])
+    row = await db.fetchone(
+        "SELECT id FROM guild_persona_trigger WHERE id=? AND guild_id=? AND persona_key=?",
+        (trigger_id, str(guild_id), persona_key),
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="trigger not found")
+
+    await db.execute(
+        "DELETE FROM guild_persona_trigger WHERE id=? AND guild_id=? AND persona_key=?",
+        (trigger_id, str(guild_id), persona_key),
+    )
+    return {"ok": True}
+
+
 @app.patch(
     "/guilds/{guild_id}/personas/{persona_key}/replies/{reply_id}",
     summary="返信更新",
@@ -929,4 +955,30 @@ async def update_reply(
         + " WHERE id=? AND guild_id=? AND persona_key=?"
     )
     await db.execute(sql, params)
+    return {"ok": True}
+
+
+@app.delete(
+    "/guilds/{guild_id}/personas/{persona_key}/replies/{reply_id}",
+    summary="返信削除",
+    tags=["編集"],
+)
+async def delete_reply(
+    guild_id: int,
+    persona_key: str,
+    reply_id: int,
+    user: dict = Depends(get_user),
+) -> dict:
+    await require_member(guild_id, user["id"])
+    row = await db.fetchone(
+        "SELECT id FROM guild_persona_reply WHERE id=? AND guild_id=? AND persona_key=?",
+        (reply_id, str(guild_id), persona_key),
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="reply not found")
+
+    await db.execute(
+        "DELETE FROM guild_persona_reply WHERE id=? AND guild_id=? AND persona_key=?",
+        (reply_id, str(guild_id), persona_key),
+    )
     return {"ok": True}

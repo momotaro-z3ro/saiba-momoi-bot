@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 from typing import Optional, Sequence
 
 import discord
@@ -10,6 +10,9 @@ class WebhookManager:
         self._name = name
         self._cache: dict[int, discord.Webhook] = {}
         self._lock = asyncio.Lock()
+
+    def _invalidate(self, channel_id: int) -> None:
+        self._cache.pop(channel_id, None)
 
     async def get_or_create(self, channel: discord.TextChannel) -> discord.Webhook:
         cached = self._cache.get(channel.id)
@@ -42,4 +45,10 @@ class WebhookManager:
             kwargs["avatar_url"] = avatar_url
         if embeds:
             kwargs["embeds"] = list(embeds)
-        return await webhook.send(**kwargs)
+        try:
+            return await webhook.send(**kwargs)
+        except discord.NotFound:
+            # Webhook was deleted or invalidated; recreate once and retry.
+            self._invalidate(channel.id)
+            webhook = await self.get_or_create(channel)
+            return await webhook.send(**kwargs)

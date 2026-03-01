@@ -413,11 +413,6 @@ const renderTriggerList = (triggers) => {
     weightInput.value = item.weight || 1;
     weightInput.disabled = !item.editable;
 
-    const enabledToggle = document.createElement("input");
-    enabledToggle.type = "checkbox";
-    enabledToggle.checked = !!item.enabled;
-    enabledToggle.disabled = !item.editable;
-
     const actions = document.createElement("div");
     actions.className = "row-actions";
 
@@ -425,11 +420,34 @@ const renderTriggerList = (triggers) => {
     badge.className = "badge";
     badge.textContent = item.source === "base" ? "base" : "guild";
 
+    const statusBadge = document.createElement("span");
+    statusBadge.className = "badge";
+    statusBadge.textContent = item.enabled ? "有効" : "無効";
+    if (!item.enabled) statusBadge.classList.add("inactive");
+
     const saveButton = document.createElement("button");
     saveButton.type = "button";
     saveButton.className = "btn ghost small";
     saveButton.textContent = "保存";
     saveButton.disabled = !item.editable;
+
+    const enableButton = document.createElement("button");
+    enableButton.type = "button";
+    enableButton.className = "btn ghost small";
+    enableButton.textContent = "有効";
+    enableButton.disabled = !item.editable || item.enabled;
+
+    const disableButton = document.createElement("button");
+    disableButton.type = "button";
+    disableButton.className = "btn ghost small";
+    disableButton.textContent = "無効";
+    disableButton.disabled = !item.editable || !item.enabled;
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "btn danger small";
+    deleteButton.textContent = "削除";
+    deleteButton.disabled = !item.editable;
 
     saveButton.addEventListener("click", async () => {
       if (!item.editable) return;
@@ -451,11 +469,63 @@ const renderTriggerList = (triggers) => {
       }
     });
 
+    enableButton.addEventListener("click", async () => {
+      if (!item.editable) return;
+      setStatus("有効化中...");
+      try {
+        await sendJson(
+          `/guilds/${state.guildId}/personas/${state.personaKey}/triggers/${item.id}`,
+          "PATCH",
+          { enabled: true }
+        );
+        setStatus("トリガーを有効にしました");
+        await loadPersonaDetails();
+      } catch (err) {
+        setStatus(`更新に失敗しました: ${err.message}`);
+      }
+    });
+
+    disableButton.addEventListener("click", async () => {
+      if (!item.editable) return;
+      setStatus("無効化中...");
+      try {
+        await sendJson(
+          `/guilds/${state.guildId}/personas/${state.personaKey}/triggers/${item.id}`,
+          "PATCH",
+          { enabled: false }
+        );
+        setStatus("トリガーを無効にしました");
+        await loadPersonaDetails();
+      } catch (err) {
+        setStatus(`更新に失敗しました: ${err.message}`);
+      }
+    });
+
+    deleteButton.addEventListener("click", async () => {
+      if (!item.editable) return;
+      if (!confirm("このトリガーを削除しますか？")) return;
+      setStatus("削除中...");
+      try {
+        await sendJson(
+          `/guilds/${state.guildId}/personas/${state.personaKey}/triggers/${item.id}`,
+          "DELETE",
+          {}
+        );
+        setStatus("トリガーを削除しました");
+        await loadPersonaDetails();
+      } catch (err) {
+        setStatus(`削除に失敗しました: ${err.message}`);
+      }
+    });
+
     row.appendChild(triggerInput);
     row.appendChild(weightInput);
-    row.appendChild(enabledToggle);
     actions.appendChild(badge);
+    actions.appendChild(statusBadge);
     actions.appendChild(saveButton);
+    actions.appendChild(enableButton);
+    actions.appendChild(disableButton);
+    actions.appendChild(deleteButton);
     row.appendChild(actions);
     triggerList.appendChild(row);
   });
@@ -493,11 +563,6 @@ const renderReplyList = (replies) => {
     weightInput.value = item.weight || 1;
     weightInput.disabled = !item.editable;
 
-    const enabledToggle = document.createElement("input");
-    enabledToggle.type = "checkbox";
-    enabledToggle.checked = !!item.enabled;
-    enabledToggle.disabled = !item.editable;
-
     const actions = document.createElement("div");
     actions.className = "row-actions";
 
@@ -505,11 +570,34 @@ const renderReplyList = (replies) => {
     badge.className = "badge";
     badge.textContent = item.source === "base" ? "base" : "guild";
 
+    const statusBadge = document.createElement("span");
+    statusBadge.className = "badge";
+    statusBadge.textContent = item.enabled ? "有効" : "無効";
+    if (!item.enabled) statusBadge.classList.add("inactive");
+
     const saveButton = document.createElement("button");
     saveButton.type = "button";
     saveButton.className = "btn ghost small";
     saveButton.textContent = "保存";
     saveButton.disabled = !item.editable;
+
+    const enableButton = document.createElement("button");
+    enableButton.type = "button";
+    enableButton.className = "btn ghost small";
+    enableButton.textContent = "有効";
+    enableButton.disabled = !item.editable || item.enabled;
+
+    const disableButton = document.createElement("button");
+    disableButton.type = "button";
+    disableButton.className = "btn ghost small";
+    disableButton.textContent = "無効";
+    disableButton.disabled = !item.editable || !item.enabled;
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "btn danger small";
+    deleteButton.textContent = "削除";
+    deleteButton.disabled = !item.editable;
 
     saveButton.addEventListener("click", async () => {
       if (!item.editable) return;
@@ -532,12 +620,64 @@ const renderReplyList = (replies) => {
       }
     });
 
+    enableButton.addEventListener("click", async () => {
+      if (!item.editable) return;
+      setStatus("有効化中...");
+      try {
+        await sendJson(
+          `/guilds/${state.guildId}/personas/${state.personaKey}/replies/${item.id}`,
+          "PATCH",
+          { enabled: true }
+        );
+        setStatus("返信を有効にしました");
+        await loadPersonaDetails();
+      } catch (err) {
+        setStatus(`更新に失敗しました: ${err.message}`);
+      }
+    });
+
+    disableButton.addEventListener("click", async () => {
+      if (!item.editable) return;
+      setStatus("無効化中...");
+      try {
+        await sendJson(
+          `/guilds/${state.guildId}/personas/${state.personaKey}/replies/${item.id}`,
+          "PATCH",
+          { enabled: false }
+        );
+        setStatus("返信を無効にしました");
+        await loadPersonaDetails();
+      } catch (err) {
+        setStatus(`更新に失敗しました: ${err.message}`);
+      }
+    });
+
+    deleteButton.addEventListener("click", async () => {
+      if (!item.editable) return;
+      if (!confirm("この返信を削除しますか？")) return;
+      setStatus("削除中...");
+      try {
+        await sendJson(
+          `/guilds/${state.guildId}/personas/${state.personaKey}/replies/${item.id}`,
+          "DELETE",
+          {}
+        );
+        setStatus("返信を削除しました");
+        await loadPersonaDetails();
+      } catch (err) {
+        setStatus(`削除に失敗しました: ${err.message}`);
+      }
+    });
+
     row.appendChild(contentInput);
     row.appendChild(mediaInput);
     row.appendChild(weightInput);
-    row.appendChild(enabledToggle);
     actions.appendChild(badge);
+    actions.appendChild(statusBadge);
     actions.appendChild(saveButton);
+    actions.appendChild(enableButton);
+    actions.appendChild(disableButton);
+    actions.appendChild(deleteButton);
     row.appendChild(actions);
     replyList.appendChild(row);
   });

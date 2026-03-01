@@ -3,6 +3,10 @@ from domain.persona import Persona
 
 BOT_WEBHOOK_NAME = "persona-bot"
 DATABASE_PATH = os.getenv("DATABASE_PATH", "data/bot.sqlite3")
+WEB_DASHBOARD_URL = os.getenv(
+    "WEB_DASHBOARD_URL",
+    "http://localhost:8000/dashboard/discord/user",
+)
 
 PERSONA_CACHE_TTL_SECONDS = int(os.getenv("PERSONA_CACHE_TTL_SECONDS", "30"))
 

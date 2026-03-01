@@ -15,6 +15,7 @@ from app.config import (
     DEFAULT_PERSONA_KEY,
     PERSONAS,
     PERSONA_CACHE_TTL_SECONDS,
+    WEB_DASHBOARD_URL,
     BOND_EVENT_DELTAS,
     BOND_EVENT_COOLDOWNS,
     BOND_LEVEL_STEP,
@@ -234,6 +235,38 @@ async def say(interaction: discord.Interaction, character: str, message: str):
     )
 
     await interaction.followup.send("Sent.", ephemeral=True)
+
+
+@tree.command(name="help", description="使い方を表示します")
+async def help_command(interaction: discord.Interaction):
+    description = (
+        "・メッセージにキャラ名を含めると、その人格で返信します。\n"
+        "・/say で人格を指定して発言できます。\n"
+        "・/setting からダッシュボードを開けます。"
+    )
+    embed = discord.Embed(title="ペルソナBot 使い方", description=description)
+    embed.add_field(
+        name="例",
+        value="`arisu こんにちは` / `/say arisu こんにちは`",
+        inline=False,
+    )
+    await interaction.response.send_message(embed=embed, ephemeral=True)
+
+
+@tree.command(name="setting", description="設定用ダッシュボードを開きます")
+async def setting(interaction: discord.Interaction):
+    view = discord.ui.View()
+    view.add_item(
+        discord.ui.Button(
+            label="ダッシュボードを開く",
+            url=WEB_DASHBOARD_URL,
+        )
+    )
+    await interaction.response.send_message(
+        "ダッシュボードはこちらから開けます。",
+        view=view,
+        ephemeral=True,
+    )
 
 
 def run():
